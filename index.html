@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>maimai 自制谱面比赛结算工具</title>
+<style>
+  :root {
+    --primary: #6C5CE7; --primary-light: #A29BFE; --primary-dark: #5A4BD1;
+    --accent: #FD79A8; --success: #00B894; --warning: #FDCB6E; --danger: #E17055;
+    --judge: #6C5CE7; --contestant: #00B894;
+    --bg: #F8F9FD; --card: #FFFFFF; --text: #2D3436; --text-secondary: #636E72; --border: #E0E3EB;
+    --shadow: 0 2px 12px rgba(108,92,231,0.08); --shadow-lg: 0 8px 32px rgba(108,92,231,0.12);
+    --radius: 12px; --radius-sm: 8px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+  .header { background:linear-gradient(135deg,var(--primary),var(--primary-dark)); color:white; padding:20px 32px; box-shadow:var(--shadow-lg); position:sticky; top:0; z-index:100; }
+  .header h1 { font-size:22px; font-weight:700; display:flex; align-items:center; gap:10px; }
+  .header p { opacity:0.85; font-size:13px; margin-top:4px; }
+  .header .mode-badge { background:rgba(255,255,255,0.2); padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600; margin-left:auto; }
+  .container { max-width:1400px; margin:0 auto; padding:24px; }
+  .tabs { display:flex; gap:4px; background:var(--card); padding:4px; border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:24px; flex-wrap:wrap; }
+  .tab { flex:1; min-width:80px; padding:12px 14px; text-align:center; border-radius:var(--radius-sm); cursor:pointer; font-weight:600; font-size:14px; color:var(--text-secondary); transition:all 0.2s; border:none; background:none; }
+  .tab:hover { background:var(--bg); color:var(--text); }
+  .tab.active { background:var(--primary); color:white; box-shadow:0 2px 8px rgba(108,92,231,0.3); }
+  .card { background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:24px; margin-bottom:20px; }
+  .card-title { font-size:17px; font-weight:700; margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+  .card-title .badge { background:var(--primary-light); color:white; font-size:12px; padding:2px 10px; border-radius:20px; font-weight:500; }
+  .card-title .badge-ok { background:var(--success); }
+  .card-title .badge-warn { background:var(--warning); color:#333; }
+  .form-row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
+  .form-group { display:flex; flex-direction:column; gap:6px; flex:1; min-width:130px; }
+  .form-group label { font-size:13px; font-weight:600; color:var(--text-secondary); }
+  .form-group input,.form-group select,.form-group textarea { padding:10px 14px; border:2px solid var(--border); border-radius:var(--radius-sm); font-size:14px; transition:border-color 0.2s; background:var(--bg); outline:none; font-family:inherit; }
+  .form-group input:focus,.form-group select:focus,.form-group textarea:focus { border-color:var(--primary); }
+  .btn { padding:10px 20px; border:none; border-radius:var(--radius-sm); font-size:14px; font-weight:600; cursor:pointer; transition:all 0.2s; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+  .btn-primary { background:var(--primary); color:white; }
+  .btn-primary:hover { background:var(--primary-dark); transform:translateY(-1px); }
+  .btn-success { background:var(--success); color:white; }
+  .btn-success:hover { opacity:0.9; }
+  .btn-danger { background:var(--danger); color:white; }
+  .btn-danger:hover { opacity:0.9; }
+  .btn-outline { background:transparent; border:2px solid var(--border); color:var(--text-secondary); }
+  .btn-outline:hover { border-color:var(--primary); color:var(--primary); }
+  .btn-sm { padding:6px 12px; font-size:12px; }
+  .btn-warning { background:var(--warning); color:#333; }
+  .btn-warning:hover { opacity:0.9; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th { background:var(--bg); padding:12px 14px; text-align:left; font-size:13px; font-weight:700; color:var(--text-secondary); border-bottom:2px solid var(--border); white-space:nowrap; }
+  td { padding:12px 14px; border-bottom:1px solid var(--border); font-size:14px; vertical-align:middle; }
+  tr:hover td { background:#F8F7FF; }
+  .file-check { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; padding:2px 8px; border-radius:10px; }
+  .file-check.ok { background:#E8F5E9; color:#2E7D32; }
+  .file-check.missing { background:#FFEBEE; color:#C62828; }
+  .diff-badge { display:inline-flex; align-items:center; justify-content:center; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:800; min-width:36px; }
+  .diff-1,.diff-2,.diff-3 { background:#E3F2FD; color:#1565C0; }
+  .diff-4,.diff-5,.diff-6,.diff-7 { background:#FFF8E1; color:#F57F17; }
+  .diff-8,.diff-9 { background:#FCE4EC; color:#C62828; }
+  .diff-10,.diff-11,.diff-12,.diff-13 { background:#F3E5F5; color:#7B1FA2; }
+  .diff-14,.diff-15 { background:#FFEBEE; color:#B71C1C; }
+  .star-rating { display:inline-flex; gap:2px; direction:rtl; }
+  .star-rating input { display:none; }
+  .star-rating label { font-size:22px; color:#DDD; cursor:pointer; transition:color 0.15s; }
+  .star-rating label:hover,.star-rating label:hover ~ label,.star-rating input:checked ~ label { color:#F9CA24; }
+  .grade-select { display:inline-flex; gap:4px; }
+  .grade-option { padding:5px 12px; border:2px solid var(--border); border-radius:20px; cursor:pointer; font-size:12px; font-weight:600; transition:all 0.2s; background:none; color:var(--text-secondary); }
+  .grade-option:hover { border-color:var(--primary-light); }
+  .grade-option.selected { border-color:var(--primary); background:var(--primary); color:white; }
+  .rank { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border-radius:50%; font-weight:800; font-size:14px; }
+  .rank-1 { background:#FFD700; color:#8B6914; }
+  .rank-2 { background:#C0C0C0; color:#555; }
+  .rank-3 { background:#CD7F32; color:#FFF; }
+  .rank-other { background:var(--bg); color:var(--text-secondary); }
+  .score-big { font-size:20px; font-weight:800; color:var(--primary); }
+  .criteria-item { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); }
+  .criteria-item:last-child { border-bottom:none; }
+  .criteria-weight { width:60px; text-align:center; padding:4px 8px; border:2px solid var(--border); border-radius:var(--radius-sm); font-size:14px; outline:none; }
+  .criteria-weight:focus { border-color:var(--primary); }
+  .weight-bar-bg { width:100%; height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+  .weight-bar { height:100%; background:var(--primary); border-radius:3px; transition:width 0.3s; }
+  .panel { display:none; }
+  .panel.active { display:block; }
+  .setting-row { display:flex; align-items:center; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--border); gap:12px; }
+  .setting-row:last-child { border-bottom:none; }
+  .setting-label { font-weight:600; }
+  .setting-desc { font-size:13px; color:var(--text-secondary); margin-top:2px; }
+  .score-input { width:64px; padding:6px 8px; border:2px solid var(--border); border-radius:var(--radius-sm); text-align:center; font-size:14px; font-weight:600; outline:none; background:var(--bg); }
+  .score-input:focus { border-color:var(--primary); background:white; }
+  .empty-state { text-align:center; padding:48px 24px; color:var(--text-secondary); }
+  .empty-state .icon { font-size:48px; margin-bottom:12px; }
+  .empty-state h3 { font-size:16px; margin-bottom:6px; color:var(--text); }
+  .empty-state p { font-size:14px; }
+  .toast { position:fixed; bottom:24px; right:24px; padding:12px 24px; border-radius:var(--radius-sm); color:white; font-weight:600; font-size:14px; z-index:9999; animation:slideIn 0.3s ease,fadeOut 0.3s ease 2s forwards; box-shadow:var(--shadow-lg); }
+  .toast-success { background:var(--success); }
+  .toast-error { background:var(--danger); }
+  @keyframes slideIn { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+  @keyframes fadeOut { to{opacity:0;transform:translateY(-10px)} }
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:200; align-items:center; justify-content:center; }
+  .modal-overlay.show { display:flex; }
+  .modal { background:var(--card); border-radius:var(--radius); padding:28px; max-width:600px; width:90%; box-shadow:var(--shadow-lg); max-height:80vh; overflow-y:auto; }
+  .modal h3 { font-size:18px; margin-bottom:16px; }
+  .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; }
+  .person-tag { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:13px; font-weight:600; }
+  .person-tag.judge { background:#F0EEFF; color:var(--judge); }
+  .person-tag.contestant { background:#E8F5E9; color:var(--contestant); }
+  .person-tag .remove { cursor:pointer; opacity:0.6; font-size:16px; line-height:1; }
+  .person-tag .remove:hover { opacity:1; }
+  .mode-indicator { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:12px; font-weight:600; cursor:pointer; }
+  .mode-numeric { background:#E8F5E9; color:#2E7D32; }
+  .mode-star { background:#FFF8E1; color:#F57F17; }
+  .mode-grade { background:#E3F2FD; color:#1565C0; }
+  .mode-criteria { background:#F3E5F5; color:#7B1FA2; }
+  .chart-info { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; margin-top:8px; }
+  .chart-info-item { background:var(--bg); padding:8px 12px; border-radius:var(--radius-sm); font-size:13px; }
+  .chart-info-item .label { color:var(--text-secondary); font-size:11px; font-weight:600; }
+  .chart-info-item .value { font-weight:700; margin-top:2px; }
+  .maidata-paste { width:100%; min-height:120px; font-family:'Consolas','Courier New',monospace; font-size:12px; line-height:1.5; resize:vertical; padding:12px; border:2px solid var(--border); border-radius:var(--radius-sm); background:#1E1E2E; color:#CDD6F4; outline:none; }
+  .maidata-paste:focus { border-color:var(--primary); }
+  .maidata-paste::placeholder { color:#585B70; }
+  .sub-tabs { display:flex; gap:2px; background:var(--bg); padding:3px; border-radius:var(--radius-sm); margin-bottom:20px; }
+  .sub-tab { flex:1; padding:10px 16px; text-align:center; border-radius:6px; cursor:pointer; font-weight:600; font-size:14px; transition:all 0.2s; border:2px solid transparent; background:var(--card); }
+  .sub-tab:hover { background:white; }
+  .sub-tab.active-judge { background:var(--judge); color:white; border-color:var(--judge); }
+  .sub-tab.active-contestant { background:var(--contestant); color:white; border-color:var(--contestant); }
+  .sub-tab.disabled { opacity:0.4; cursor:not-allowed; }
+  .weight-slider-row { display:flex; align-items:center; gap:16px; padding:16px 0; border-bottom:1px solid var(--border); }
+  .weight-slider-row:last-child { border-bottom:none; }
+  .weight-slider-row .label-area { min-width:120px; }
+  .weight-slider-row .label-area .title { font-weight:700; font-size:15px; }
+  .weight-slider-row .label-area .desc { font-size:12px; color:var(--text-secondary); margin-top:2px; }
+  .weight-slider { flex:1; -webkit-appearance:none; height:8px; border-radius:4px; outline:none; transition:opacity 0.2s; }
+  .weight-slider::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:22px; border-radius:50%; cursor:pointer; border:3px solid white; box-shadow:0 1px 4px rgba(0,0,0,0.2); }
+  .weight-slider.judge-slider { background:linear-gradient(to right,var(--judge) 0%,var(--judge) var(--val),var(--border) var(--val),var(--border) 100%); }
+  .weight-slider.judge-slider::-webkit-slider-thumb { background:var(--judge); }
+  .weight-slider.contestant-slider { background:linear-gradient(to right,var(--contestant) 0%,var(--contestant) var(--val),var(--border) var(--val),var(--border) 100%); }
+  .weight-slider.contestant-slider::-webkit-slider-thumb { background:var(--contestant); }
+  .weight-value { min-width:52px; text-align:center; font-size:18px; font-weight:800; padding:4px 8px; border-radius:var(--radius-sm); }
+  .weight-value.judge-val { color:var(--judge); background:#F0EEFF; }
+  .weight-value.contestant-val { color:var(--contestant); background:#E8F5E9; }
+  .toggle-wrap { display:flex; align-items:center; gap:8px; }
+  .toggle { position:relative; width:48px; height:26px; border-radius:13px; background:var(--border); cursor:pointer; transition:background 0.3s; }
+  .toggle.on { background:var(--success); }
+  .toggle::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:white; transition:transform 0.3s; box-shadow:0 1px 3px rgba(0,0,0,0.2); }
+  .toggle.on::after { transform:translateX(22px); }
+  .score-breakdown { display:flex; gap:8px; align-items:center; }
+  .score-part { font-size:12px; padding:2px 8px; border-radius:10px; font-weight:600; }
+  .score-part.judge-part { background:#F0EEFF; color:var(--judge); }
+  .score-part.contestant-part { background:#E8F5E9; color:var(--contestant); }
+  .self-score-note { font-size:11px; color:var(--danger); font-style:italic; }
+  .img-upload-area { display:flex; align-items:center; gap:12px; padding:12px; border:2px dashed var(--border); border-radius:var(--radius-sm); cursor:pointer; transition:border-color 0.2s; background:var(--bg); }
+  .img-upload-area:hover { border-color:var(--primary); }
+  .img-upload-area .preview { width:80px; height:80px; border-radius:8px; object-fit:cover; border:2px solid var(--border); }
+  .img-upload-area .hint { font-size:13px; color:var(--text-secondary); }
+  .img-upload-area .hint strong { color:var(--primary); display:block; margin-bottom:4px; }
+  .result-cover { width:48px; height:48px; border-radius:6px; object-fit:cover; border:1px solid var(--border); }
+  .works-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+  .works-toolbar .sort-group { display:flex; align-items:center; gap:8px; }
+  .works-toolbar .sort-group label { font-size:13px; font-weight:600; color:var(--text-secondary); white-space:nowrap; }
+  .works-toolbar select { padding:6px 10px; border:2px solid var(--border); border-radius:var(--radius-sm); font-size:13px; font-weight:600; background:var(--bg); outline:none; }
+  .works-toolbar select:focus { border-color:var(--primary); }
+  .sort-dir-btn { width:32px; height:32px; border:2px solid var(--border); border-radius:var(--radius-sm); background:var(--bg); cursor:pointer; font-size:16px; display:flex; align-items:center; justify-content:center; transition:all 0.2s; }
+  .sort-dir-btn:hover { border-color:var(--primary); background:white; }
+  .sort-dir-btn.asc::after { content:'↑'; }
+  .sort-dir-btn.desc::after { content:'↓'; }
+  .works-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .work-card { background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; transition:transform 0.2s,box-shadow 0.2s; cursor:default; display:flex; flex-direction:column; }
+  .work-card:hover { transform:translateY(-3px); box-shadow:var(--shadow-lg); }
+  .work-card-cover { width:100%; aspect-ratio:16/9; object-fit:cover; border-bottom:1px solid var(--border); cursor:zoom-in; background:var(--bg); }
+  .work-card-cover-placeholder { width:100%; aspect-ratio:16/9; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#F0EEFF,#E8F5E9); font-size:48px; border-bottom:1px solid var(--border); }
+  .work-card-body { padding:14px 16px; flex:1; display:flex; flex-direction:column; gap:8px; }
+  .work-card-title { font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.3; cursor:pointer; color:var(--primary-dark); transition:color 0.2s; }
+  .work-card-title:hover { color:var(--primary); text-decoration:underline; }
+  .work-card-author { font-size:13px; color:var(--text-secondary); }
+  .work-card-meta { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .work-card-files { display:flex; gap:3px; flex-wrap:wrap; margin-top:2px; }
+  .work-card-actions { display:flex; gap:6px; margin-top:auto; padding-top:8px; border-top:1px solid var(--border); }
+
+  /* Single work detail page */
+  .work-page { display:none; position:fixed; inset:0; z-index:150; background:var(--bg); overflow-y:auto; }
+  .work-page.show { display:block; }
+  .work-page-header { position:sticky; top:0; z-index:10; background:linear-gradient(135deg,var(--primary),var(--primary-dark)); color:white; padding:16px 24px; display:flex; align-items:center; gap:12px; box-shadow:var(--shadow-lg); }
+  .work-page-header .back-btn { width:36px; height:36px; border-radius:50%; border:2px solid rgba(255,255,255,0.4); background:rgba(255,255,255,0.15); color:white; cursor:pointer; font-size:18px; display:flex; align-items:center; justify-content:center; transition:all 0.2s; backdrop-filter:blur(4px); }
+  .work-page-header .back-btn:hover { background:rgba(255,255,255,0.3); border-color:white; }
+  .work-page-header .page-title { font-size:18px; font-weight:700; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .work-page-body { max-width:900px; margin:0 auto; padding:24px; }
+  .work-page-hero { position:relative; border-radius:var(--radius); overflow:hidden; margin-bottom:24px; box-shadow:var(--shadow-lg); }
+  .work-page-hero img { width:100%; max-height:360px; object-fit:cover; display:block; }
+  .work-page-hero-overlay { position:absolute; bottom:0; left:0; right:0; padding:32px 24px 20px; background:linear-gradient(transparent,rgba(0,0,0,0.75)); color:white; }
+  .work-page-hero-overlay h2 { font-size:28px; font-weight:800; margin-bottom:4px; text-shadow:0 2px 8px rgba(0,0,0,0.3); }
+  .work-page-hero-overlay .subtitle { font-size:15px; opacity:0.9; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .work-page-hero-overlay .diff-badge { font-size:14px; padding:3px 12px; }
+  .wp-section { margin-bottom:24px; }
+  .wp-section-title { font-size:16px; font-weight:700; margin-bottom:12px; display:flex; align-items:center; gap:8px; color:var(--text); }
+  .wp-meta-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; }
+  .wp-meta-item { background:var(--card); padding:14px 16px; border-radius:var(--radius-sm); box-shadow:var(--shadow); }
+  .wp-meta-item .label { font-size:11px; font-weight:600; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.5px; }
+  .wp-meta-item .value { font-size:16px; font-weight:700; margin-top:4px; }
+  .wp-score-card { background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; margin-bottom:12px; }
+  .wp-score-card .scorer-info { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  .wp-score-card .scorer-name { font-weight:700; font-size:15px; }
+  .wp-score-card .scorer-type { font-size:12px; padding:2px 8px; border-radius:10px; font-weight:600; }
+  .wp-score-card .scorer-type.judge-type { background:#F0EEFF; color:var(--judge); }
+  .wp-score-card .scorer-type.contestant-type { background:#E8F5E9; color:var(--contestant); }
+  .wp-score-card .score-value { font-size:28px; font-weight:800; color:var(--primary); }
+  .wp-score-detail { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px; margin-top:10px; }
+  .wp-score-detail .item { background:var(--bg); padding:8px 12px; border-radius:6px; font-size:13px; }
+  .wp-score-detail .item .dl { font-size:11px; color:var(--text-secondary); font-weight:600; }
+  .wp-score-detail .item .dv { font-weight:700; font-size:15px; margin-top:2px; }
+  .wp-file-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .wp-file-item { background:var(--card); border-radius:var(--radius-sm); padding:16px; text-align:center; box-shadow:var(--shadow); cursor:pointer; transition:transform 0.2s,box-shadow 0.2s; }
+  .wp-file-item:hover { transform:translateY(-2px); box-shadow:var(--shadow-lg); }
+  .wp-file-item .icon { font-size:28px; margin-bottom:6px; }
+  .wp-file-item .fname { font-size:12px; font-weight:600; color:var(--text-secondary); }
+  .wp-file-item .status { font-size:13px; font-weight:700; margin-top:4px; }
+  .wp-file-item .status.ok { color:var(--success); }
+  .wp-file-item .status.missing { color:var(--danger); }
+  .wp-no-cover { width:100%; height:200px; background:linear-gradient(135deg,#F0EEFF,#E8F5E9); display:flex; align-items:center; justify-content:center; font-size:64px; border-radius:var(--radius) var(--radius) 0 0; }
+  .wp-score-summary { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+  .wp-score-summary-item { background:var(--card); border-radius:var(--radius-sm); padding:16px 24px; box-shadow:var(--shadow); text-align:center; flex:1; min-width:140px; }
+  .wp-score-summary-item .label { font-size:12px; font-weight:600; color:var(--text-secondary); }
+  .wp-score-summary-item .val { font-size:32px; font-weight:800; margin-top:4px; }
+  .wp-score-summary-item .val.judge-val { color:var(--judge); }
+  .wp-score-summary-item .val.cont-val { color:var(--contestant); }
+  .wp-score-summary-item .val.final-val { color:var(--primary); }
+
+  /* Lightbox */
+  .lightbox { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:300; align-items:center; justify-content:center; cursor:zoom-out; }
+  .lightbox.show { display:flex; }
+  .lightbox img { max-width:90%; max-height:90%; border-radius:8px; box-shadow:0 8px 40px rgba(0,0,0,0.5); }
+
+  /* Submission mode */
+  .submit-hero { text-align:center; padding:48px 24px 32px; }
+  .submit-hero h2 { font-size:26px; font-weight:800; margin-bottom:8px; }
+  .submit-hero p { font-size:15px; color:var(--text-secondary); max-width:500px; margin:0 auto; }
+  .submit-success { text-align:center; padding:64px 24px; }
+  .submit-success .icon { font-size:72px; margin-bottom:16px; }
+  .submit-success h2 { font-size:24px; font-weight:800; margin-bottom:8px; color:var(--success); }
+  .submit-success p { font-size:15px; color:var(--text-secondary); }
+
+  /* Pending submissions */
+  .pending-card { background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; margin-bottom:12px; border-left:4px solid var(--warning); }
+  .pending-card .pending-header { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .pending-card .pending-cover { width:80px; height:45px; border-radius:6px; object-fit:cover; }
+  .pending-card .pending-info { flex:1; }
+  .pending-card .pending-title { font-size:16px; font-weight:700; }
+  .pending-card .pending-author { font-size:13px; color:var(--text-secondary); }
+  .pending-card .pending-meta { font-size:12px; color:var(--text-secondary); display:flex; gap:8px; margin-top:4px; flex-wrap:wrap; }
+  .pending-card .pending-actions { display:flex; gap:8px; margin-top:12px; }
+
+  /* Login */
+  .login-wrap { display:flex; align-items:center; justify-content:center; min-height:60vh; }
+  .login-card { background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding:40px; max-width:400px; width:90%; text-align:center; }
+  .login-card h2 { font-size:22px; font-weight:800; margin-bottom:8px; }
+  .login-card p { font-size:14px; color:var(--text-secondary); margin-bottom:24px; }
+  .login-card input { width:100%; padding:12px 16px; border:2px solid var(--border); border-radius:var(--radius-sm); font-size:15px; outline:none; text-align:center; }
+  .login-card input:focus { border-color:var(--primary); }
+
+  @media(max-width:1024px) { .works-grid { grid-template-columns:repeat(2,1fr); } }
+  @media(max-width:640px) { .works-grid { grid-template-columns:1fr; } }
+  @media(max-width:768px) { .container{padding:16px;} .form-row{flex-direction:column;} .form-group{min-width:auto;} .header{padding:16px 20px;} .header h1{font-size:18px;} .weight-slider-row{flex-wrap:wrap;} .result-cover{width:36px;height:36px;} }
+  @media print { .header,.tabs,.sub-tabs,.btn,.form-row{display:none!important;} .card{box-shadow:none;border:1px solid #ddd;} .panel.active{display:block!important;} }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; }
+  input[type=number] { -moz-appearance:textfield; }
+</style>
+</head>
+<body>
+
+<!-- ==================== MAIN ADMIN VIEW ==================== -->
+<div id="adminView" style="display:none;">
+  <div class="header">
+    <h1>🎵 maimai 自制谱面比赛结算工具</h1>
+    <p>支持 maidata 解析 · 评委/选手双评分 · 多维度评分 · 自动排名 · 投稿箱审核</p>
+    <span class="mode-badge" id="modeBadge">管理后台</span>
+  </div>
+  <div class="container">
+    <div class="tabs">
+      <button class="tab active" data-tab="setup">⚙️ 比赛设置</button>
+      <button class="tab" data-tab="works">🎵 谱面管理</button>
+      <button class="tab" data-tab="review">📬 投稿审核 <span class="badge badge-warn" id="pendingBadge" style="display:none;">0</span></button>
+      <button class="tab" data-tab="scoring">📝 评分录入</button>
+      <button class="tab" data-tab="result">🏆 结算排名</button>
+    </div>
+
+    <!-- Setup Panel -->
+    <div class="panel active" id="panel-setup">
+      <div class="card">
+        <div class="card-title">📋 比赛信息</div>
+        <div class="form-row">
+          <div class="form-group"><label>比赛名称</label><input type="text" id="contestName" placeholder="输入比赛名称" value="maimai 自制谱面大赛"></div>
+          <div class="form-group"><label>比赛日期</label><input type="date" id="contestDate"></div>
+        </div>
+      </div>
+
+      <!-- Submission Box Config -->
+      <div class="card">
+        <div class="card-title">📬 投稿箱设置</div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
+          开启投稿箱后，选手可通过专用链接直接投稿，管理员在后台审核。无需账号密码。
+        </p>
+        <div class="setting-row">
+          <div style="flex:1;">
+            <div class="setting-label">📬 开启投稿箱</div>
+            <div class="setting-desc">允许选手通过链接投稿 maidata.txt 和封面图</div>
+          </div>
+          <div class="toggle-wrap">
+            <div class="toggle on" id="toggleSubmission" onclick="toggleSubmissionBox()"></div>
+            <span id="toggleSubmissionLabel" style="font-size:13px;font-weight:600;color:var(--success);">已开启</span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div style="flex:1;">
+            <div class="setting-label">🔑 管理密码</div>
+            <div class="setting-desc">访问管理后台需要输入密码（留空则不需要密码）</div>
+          </div>
+          <div class="form-group" style="min-width:200px;">
+            <input type="text" id="adminPassword" placeholder="设置管理密码">
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <button class="btn btn-primary btn-sm" onclick="copySubmitLink()">📋 复制投稿箱链接</button>
+          <span style="font-size:12px;color:var(--text-secondary);margin-left:8px;" id="submitLinkPreview"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🎯 评分类型 <span class="badge" id="scoringTypeBadge">双评分模式</span></div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">比赛可以同时开启「评委打分」和「选手互评」，也可以只开一种。</p>
+        <div class="setting-row">
+          <div style="flex:1;"><div class="setting-label" style="color:var(--judge);">👨‍⚖️ 评委打分</div><div class="setting-desc">由指定评委对作品进行专业评分</div></div>
+          <div class="toggle-wrap"><div class="toggle on" id="toggleJudge" onclick="toggleScoringType('judge')"></div><span id="toggleJudgeLabel" style="font-size:13px;font-weight:600;color:var(--success);">已开启</span></div>
+        </div>
+        <div class="setting-row">
+          <div style="flex:1;"><div class="setting-label" style="color:var(--contestant);">🎤 选手互评</div><div class="setting-desc">参赛选手之间互相评分（选手不能给自己的作品打分）</div></div>
+          <div class="toggle-wrap"><div class="toggle on" id="toggleContestant" onclick="toggleScoringType('contestant')"></div><span id="toggleContestantLabel" style="font-size:13px;font-weight:600;color:var(--success);">已开启</span></div>
+        </div>
+      </div>
+
+      <div class="card" id="weightCard">
+        <div class="card-title">⚖️ 评分权重配置</div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">设置评委打分和选手互评在最终得分中的占比</p>
+        <div class="weight-slider-row">
+          <div class="label-area"><div class="title" style="color:var(--judge);">👨‍⚖️ 评委</div><div class="desc">专业评分权重</div></div>
+          <input type="range" class="weight-slider judge-slider" id="judgeWeightSlider" min="0" max="100" value="70" style="--val:70%" oninput="updateWeightSliders()">
+          <div class="weight-value judge-val" id="judgeWeightVal">70%</div>
+        </div>
+        <div class="weight-slider-row">
+          <div class="label-area"><div class="title" style="color:var(--contestant);">🎤 选手</div><div class="desc">互评权重</div></div>
+          <input type="range" class="weight-slider contestant-slider" id="contestantWeightSlider" min="0" max="100" value="30" style="--val:30%" oninput="updateWeightSliders()">
+          <div class="weight-value contestant-val" id="contestantWeightVal">30%</div>
+        </div>
+        <div style="text-align:center;margin-top:8px;"><span class="badge" id="weightSumBadge">权重总计: 100%</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📝 评分方式</div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">评委和选手使用相同的评分方式，至少启用一种</p>
+        <div class="setting-row"><div><div class="setting-label">数值打分 (0-100)</div><div class="setting-desc">直接给出 0~100 的分数</div></div><label class="mode-indicator mode-numeric"><input type="checkbox" id="chkNumeric"> 启用</label></div>
+        <div class="setting-row"><div><div class="setting-label">星级评分 (1-5星)</div><div class="setting-desc">以 1~5 颗星评定</div></div><label class="mode-indicator mode-star"><input type="checkbox" id="chkStar"> 启用</label></div>
+        <div class="setting-row"><div><div class="setting-label">等级评定</div><div class="setting-desc">S / A / B / C / D 五级评定</div></div><label class="mode-indicator mode-grade"><input type="checkbox" id="chkGrade"> 启用</label></div>
+        <div class="setting-row"><div><div class="setting-label">多维度加权评分</div><div class="setting-desc">自定义评分维度和权重（推荐谱面比赛使用）</div></div><label class="mode-indicator mode-criteria"><input type="checkbox" id="chkCriteria" checked> 启用</label></div>
+      </div>
+
+      <div class="card" id="criteriaCard">
+        <div class="card-title">📏 评分维度设置 <span class="badge" id="weightTotal">权重总计: 0%</span></div>
+        <div id="criteriaList"></div>
+        <div style="margin-top:12px;">
+          <button class="btn btn-outline btn-sm" onclick="addCriteria()">+ 添加维度</button>
+          <button class="btn btn-outline btn-sm" onclick="loadDefaultCriteria()">📦 载入谱面评分默认维度</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">👨‍⚖️ 评委管理 <span class="badge" id="judgeCount">0 人</span></div>
+        <div class="form-row">
+          <div class="form-group"><label>评委姓名</label><input type="text" id="judgeName" placeholder="输入评委姓名"></div>
+          <button class="btn btn-primary" onclick="addJudge()">+ 添加评委</button>
+        </div>
+        <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;" id="judgeList"><div class="empty-state" style="padding:16px;width:100%;"><p>暂未添加评委</p></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🎤 选手管理 <span class="badge" id="contestantCount">0 人</span></div>
+        <div class="form-row">
+          <div class="form-group"><label>选手姓名</label><input type="text" id="contestantName" placeholder="输入选手姓名"></div>
+          <button class="btn btn-success" onclick="addContestant()">+ 添加选手</button>
+          <button class="btn btn-outline" onclick="importContestantsFromWorks()">📥 从作品导入</button>
+        </div>
+        <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;" id="contestantList"><div class="empty-state" style="padding:16px;width:100%;"><p>暂未添加选手</p></div></div>
+      </div>
+
+      <div style="text-align:right;"><button class="btn btn-success" onclick="saveSetup()">💾 保存设置</button></div>
+    </div>
+
+    <!-- Works Panel -->
+    <div class="panel" id="panel-works">
+      <div class="card">
+        <div class="card-title">🎵 添加参赛谱面</div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">每个参赛作品需包含 4 个文件：<code>maidata.txt</code>、<code>bg.jpg</code>、<code>track.mp3</code>、<code>pv.mp4</code></p>
+        <div style="margin-bottom:16px;">
+          <div class="card-title" style="font-size:15px;">方式一：粘贴 maidata.txt 内容</div>
+          <textarea class="maidata-paste" id="maidataPaste" placeholder="将 maidata.txt 的内容粘贴到这里..."></textarea>
+          <div style="margin-top:8px;"><button class="btn btn-primary btn-sm" onclick="parseMaidata()">🔍 解析并添加</button></div>
+        </div>
+        <div style="margin-bottom:16px;">
+          <div class="card-title" style="font-size:15px;">🖼️ 上传封面图片 (bg.jpg)</div>
+          <input type="file" id="bgImageInput" accept="image/*" style="display:none;" onchange="handleImageUpload(this)">
+          <div class="img-upload-area" onclick="document.getElementById('bgImageInput').click()" id="imgUploadArea">
+            <img class="preview" id="imgPreview" src="" style="display:none;" alt="预览">
+            <div class="hint" id="imgHint"><strong>点击上传封面图</strong>支持 JPG / PNG / WEBP，建议 1:1 比例</div>
+          </div>
+        </div>
+        <div style="text-align:center;color:var(--text-secondary);font-size:13px;margin:16px 0;">—— 或手动填写 ——</div>
+        <div class="card-title" style="font-size:15px;">方式二：手动输入谱面信息</div>
+        <div class="form-row">
+          <div class="form-group"><label>曲名</label><input type="text" id="workName" placeholder="歌曲名称"></div>
+          <div class="form-group"><label>谱师</label><input type="text" id="workAuthor" placeholder="谱面制作者"></div>
+        </div>
+        <div class="form-row" style="margin-top:8px;">
+          <div class="form-group"><label>难度等级</label><input type="text" id="workLevel" placeholder="如 13+、14"></div>
+          <div class="form-group"><label>BPM</label><input type="number" id="workBPM" placeholder="如 180"></div>
+          <div class="form-group"><label>谱面描述</label><input type="text" id="workDes" placeholder="可选描述"></div>
+        </div>
+        <div style="margin-top:12px;">
+          <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;">文件完整性自检</div>
+          <div class="form-row">
+            <label style="display:flex;align-items:center;gap:4px;font-size:13px;"><input type="checkbox" id="chkMaidata"> maidata.txt</label>
+            <label style="display:flex;align-items:center;gap:4px;font-size:13px;"><input type="checkbox" id="chkBg"> bg.jpg</label>
+            <label style="display:flex;align-items:center;gap:4px;font-size:13px;"><input type="checkbox" id="chkTrack"> track.mp3</label>
+            <label style="display:flex;align-items:center;gap:4px;font-size:13px;"><input type="checkbox" id="chkPv"> pv.mp4</label>
+          </div>
+        </div>
+        <div style="margin-top:12px;"><button class="btn btn-primary" onclick="addWorkManual()">+ 添加谱面</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title">📋 参赛谱面列表 <span class="badge" id="workCount">0 件</span></div>
+        <div class="works-toolbar">
+          <div class="sort-group">
+            <label>排序：</label>
+            <select id="worksSortBy" onchange="renderWorks()">
+              <option value="added">添加顺序</option><option value="name">曲名</option><option value="author">谱师</option><option value="level">难度</option><option value="bpm">BPM</option><option value="files">文件完整度</option>
+            </select>
+            <button class="sort-dir-btn desc" id="sortDirBtn" onclick="toggleSortDir()" title="切换排序方向"></button>
+          </div>
+        </div>
+        <div class="works-grid" id="worksGrid"></div>
+        <div class="empty-state" id="worksEmpty"><div class="icon">🎵</div><h3>暂无参赛谱面</h3><p>请在上方添加谱面，或开启投稿箱让选手投稿</p></div>
+      </div>
+    </div>
+
+    <!-- Review Panel -->
+    <div class="panel" id="panel-review">
+      <div class="card">
+        <div class="card-title">📬 待审核投稿 <span class="badge badge-warn" id="pendingCount">0 件</span></div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">选手通过投稿箱提交的作品将在此处等待审核。审核通过后自动加入参赛谱面列表。</p>
+        <div id="pendingList"></div>
+        <div class="empty-state" id="pendingEmpty"><div class="icon">📬</div><h3>暂无待审核投稿</h3><p>投稿箱链接：<span id="pendingLink">--</span></p></div>
+      </div>
+    </div>
+
+    <!-- Scoring Panel -->
+    <div class="panel" id="panel-scoring">
+      <div class="sub-tabs" id="scoringSubTabs">
+        <div class="sub-tab active-judge" id="subTabJudge" onclick="switchScoringTab('judge')">👨‍⚖️ 评委打分</div>
+        <div class="sub-tab" id="subTabContestant" onclick="switchScoringTab('contestant')">🎤 选手互评</div>
+      </div>
+      <div id="scoringJudgePanel">
+        <div class="card">
+          <div class="card-title">👨‍⚖️ 评委打分录入</div>
+          <div class="form-row" style="margin-bottom:16px;">
+            <div class="form-group"><label>选择评委</label><select id="scoringJudge" onchange="renderScoringTable('judge')"><option value="">-- 请选择评委 --</option></select></div>
+          </div>
+          <div id="judgeScoringTable"></div>
+        </div>
+      </div>
+      <div id="scoringContestantPanel" style="display:none;">
+        <div class="card">
+          <div class="card-title">🎤 选手互评录入</div>
+          <div class="form-row" style="margin-bottom:16px;">
+            <div class="form-group"><label>选择选手</label><select id="scoringContestant" onchange="renderScoringTable('contestant')"><option value="">-- 请选择选手 --</option></select></div>
+          </div>
+          <div id="contestantScoringTable"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Panel -->
+    <div class="panel" id="panel-result">
+      <div class="card">
+        <div class="card-title">🏆 结算排名</div>
+        <div class="form-row" style="margin-bottom:16px;">
+          <div class="form-group"><label>排名方式</label>
+            <select id="rankMethod">
+              <option value="weighted">综合加权（评委×权重 + 选手×权重）</option>
+              <option value="judgeOnly">仅评委评分</option>
+              <option value="contestantOnly">仅选手评分</option>
+              <option value="judgeAvg">评委平均分</option>
+              <option value="judgeSum">评委总分</option>
+              <option value="judgeTrimmed">评委去极值平均</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="calcResults()">📊 计算排名</button>
+          <button class="btn btn-outline" onclick="exportCSV()">📥 导出 CSV</button>
+          <button class="btn btn-outline" onclick="window.print()">🖨️ 打印</button>
+        </div>
+        <div class="table-wrap">
+          <table id="resultTable"><thead><tr><th>排名</th><th>封面</th><th>曲名</th><th>谱师</th><th>难度</th><th>评委均分</th><th>选手均分</th><th>最终得分</th></tr></thead><tbody id="resultBody"></tbody></table>
+        </div>
+        <div class="empty-state" id="resultEmpty"><div class="icon">🏆</div><h3>暂无排名数据</h3><p>请先录入评分后点击「计算排名」</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SUBMISSION VIEW ==================== -->
+<div id="submitView" style="display:none;">
+  <div class="header">
+    <h1>📬 谱面投稿箱</h1>
+    <p id="submitContestName">maimai 自制谱面大赛</p>
+  </div>
+  <div class="container" style="max-width:700px;">
+    <div class="submit-hero">
+      <div style="font-size:64px;margin-bottom:16px;">🎵</div>
+      <h2>提交你的谱面作品</h2>
+      <p>粘贴 maidata.txt 内容并上传封面图，提交后等待管理员审核</p>
+    </div>
+
+    <div id="submitForm">
+      <div class="card">
+        <div class="card-title">📝 投稿信息</div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>你的昵称（谱师名）*</label>
+          <input type="text" id="submitAuthor" placeholder="输入你的昵称">
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>联系方式（可选，方便管理员联系你）</label>
+          <input type="text" id="submitContact" placeholder="QQ / 微信 / 邮箱">
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>备注（可选）</label>
+          <input type="text" id="submitNote" placeholder="对谱面的补充说明">
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">📄 maidata.txt 内容 *</div>
+        <textarea class="maidata-paste" id="submitMaidata" placeholder="将 maidata.txt 的全部内容粘贴到这里...&#10;&#10;系统会自动解析曲名、难度、BPM等信息"></textarea>
+        <div style="margin-top:8px;font-size:12px;color:var(--text-secondary);" id="submitParsedInfo"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🖼️ 封面图片 (bg.jpg)</div>
+        <input type="file" id="submitBgInput" accept="image/*" style="display:none;" onchange="handleSubmitImageUpload(this)">
+        <div class="img-upload-area" onclick="document.getElementById('submitBgInput').click()" id="submitImgArea">
+          <img class="preview" id="submitImgPreview" src="" style="display:none;" alt="预览">
+          <div class="hint" id="submitImgHint"><strong>点击上传封面图</strong>支持 JPG / PNG / WEBP</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">📁 其他文件说明</div>
+        <p style="font-size:13px;color:var(--text-secondary);">
+          完整的参赛作品需要以下 4 个文件。maidata.txt 通过上方粘贴提交，其余文件请在审核通过后补充提交给管理员：
+        </p>
+        <div style="display:flex;gap:12px;margin-top:12px;">
+          <div style="flex:1;text-align:center;padding:12px;background:var(--bg);border-radius:var(--radius-sm);">
+            <div style="font-size:24px;">📄</div><div style="font-size:12px;font-weight:600;color:var(--success);">maidata.txt</div><div style="font-size:11px;color:var(--text-secondary);">✓ 粘贴提交</div>
+          </div>
+          <div style="flex:1;text-align:center;padding:12px;background:var(--bg);border-radius:var(--radius-sm);">
+            <div style="font-size:24px;">🖼️</div><div style="font-size:12px;font-weight:600;color:var(--success);">bg.jpg</div><div style="font-size:11px;color:var(--text-secondary);">✓ 上传提交</div>
+          </div>
+          <div style="flex:1;text-align:center;padding:12px;background:var(--bg);border-radius:var(--radius-sm);">
+            <div style="font-size:24px;">🎵</div><div style="font-size:12px;font-weight:600;color:var(--text-secondary);">track.mp3</div><div style="font-size:11px;color:var(--text-secondary);">后补</div>
+          </div>
+          <div style="flex:1;text-align:center;padding:12px;background:var(--bg);border-radius:var(--radius-sm);">
+            <div style="font-size:24px;">🎬</div><div style="font-size:12px;font-weight:600;color:var(--text-secondary);">pv.mp4</div><div style="font-size:11px;color:var(--text-secondary);">后补</div>
+          </div>
+        </div>
+      </div>
+      <div style="text-align:center;margin:24px 0;">
+        <button class="btn btn-primary" style="padding:14px 48px;font-size:16px;" onclick="submitWork()">📤 提交投稿</button>
+      </div>
+    </div>
+
+    <div id="submitSuccess" style="display:none;" class="submit-success">
+      <div class="icon">✅</div>
+      <h2>投稿提交成功！</h2>
+      <p>你的谱面作品已提交，请等待管理员审核。</p>
+      <p style="margin-top:8px;">审核通过后将自动加入参赛列表。</p>
+      <div style="margin-top:24px;">
+        <button class="btn btn-primary" onclick="resetSubmitForm()">📝 继续投稿</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== LOGIN VIEW ==================== -->
+<div id="loginView" style="display:none;">
+  <div class="login-wrap">
+    <div class="login-card">
+      <div style="font-size:48px;margin-bottom:16px;">🔐</div>
+      <h2>管理后台</h2>
+      <p>请输入管理密码以进入后台</p>
+      <input type="password" id="loginPassword" placeholder="输入密码" onkeydown="if(event.key==='Enter')doLogin()">
+      <div style="margin-top:16px;">
+        <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="doLogin()">进入后台</button>
+      </div>
+      <div style="margin-top:12px;font-size:12px;color:var(--text-secondary);">
+        <a href="javascript:void(0)" onclick="goToSubmit()" style="color:var(--primary);cursor:pointer;">我是参赛选手，我要投稿 →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('show')"><img id="lightboxImg" src="" alt=""></div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal">
+    <h3 id="detailTitle">谱面详情</h3>
+    <div id="detailContent"></div>
+    <div class="modal-actions"><button class="btn btn-outline" onclick="closeDetailModal()">关闭</button></div>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal">
+    <h3 id="confirmTitle">确认</h3>
+    <p id="confirmMsg"></p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal()">取消</button>
+      <button class="btn btn-danger" id="confirmBtn" onclick="confirmAction()">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- Single Work Detail Page -->
+<div class="work-page" id="workPage">
+  <div class="work-page-header">
+    <button class="back-btn" onclick="closeWorkPage()" title="返回列表">←</button>
+    <div class="page-title" id="workPageTitle">谱面详情</div>
+  </div>
+  <div class="work-page-body" id="workPageBody"></div>
+</div>
+
+<script>
+// ==================== State ====================
+const STORAGE_KEY = 'maimaiContestState_v3';
+let state = {
+  contest: { name:'', date:'' },
+  submissionBox: { enabled: true, password: '' },
+  scoringTypes: { judge:{ enabled:true, weight:70 }, contestant:{ enabled:true, weight:30 } },
+  modes: { numeric:false, star:false, grade:false, criteria:true },
+  criteria: [],
+  judges: [],
+  contestants: [],
+  works: [],
+  pendingSubmissions: [],
+  judgeScores: {},
+  contestantScores: {}
+};
+
+let currentScoringTab = 'judge';
+let pendingImageData = '';
+let submitImageData = '';
+let currentSortDir = 'desc';
+let confirmCallback = null;
+let appMode = 'admin'; // 'admin' | 'submit' | 'login'
+
+function loadState() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      state = { ...state, ...parsed };
+      if (!state.scoringTypes) state.scoringTypes = { judge:{enabled:true,weight:70}, contestant:{enabled:true,weight:30} };
+      if (!state.contestants) state.contestants = [];
+      if (!state.judgeScores) state.judgeScores = {};
+      if (!state.contestantScores) state.contestantScores = {};
+      if (!state.submissionBox) state.submissionBox = { enabled:true, password:'' };
+      if (!state.pendingSubmissions) state.pendingSubmissions = [];
+      if (state.works) state.works.forEach(w => { if (w.coverImage === undefined) w.coverImage = ''; });
+    } catch(e) {}
+  }
+}
+
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ==================== Routing ====================
+function initApp() {
+  loadState();
+  const hash = location.hash.slice(1);
+  if (hash === 'submit') {
+    appMode = 'submit';
+  } else if (hash.startsWith('admin')) {
+    appMode = 'admin';
+  } else {
+    appMode = 'admin';
+  }
+  applyMode();
+}
+
+function applyMode() {
+  document.getElementById('adminView').style.display = 'none';
+  document.getElementById('submitView').style.display = 'none';
+  document.getElementById('loginView').style.display = 'none';
+
+  if (appMode === 'submit') {
+    document.getElementById('submitView').style.display = 'block';
+    document.getElementById('submitContestName').textContent = state.contest.name || 'maimai 自制谱面大赛';
+  } else if (appMode === 'login') {
+    document.getElementById('loginView').style.display = 'block';
+  } else {
+    // admin: check password
+    if (state.submissionBox.password && !sessionStorage.getItem('adminAuthed')) {
+      appMode = 'login';
+      document.getElementById('loginView').style.display = 'block';
+    } else {
+      document.getElementById('adminView').style.display = 'block';
+      loadSetup();
+      renderWorks();
+      renderPending();
+      updatePendingBadge();
+    }
+  }
+}
+
+function doLogin() {
+  const pwd = document.getElementById('loginPassword').value;
+  if (pwd === state.submissionBox.password) {
+    sessionStorage.setItem('adminAuthed', '1');
+    appMode = 'admin';
+    applyMode();
+  } else {
+    toast('密码错误', 'error');
+  }
+}
+
+function goToSubmit() {
+  location.hash = '#submit';
+  appMode = 'submit';
+  applyMode();
+}
+
+window.addEventListener('hashchange', () => {
+  const hash = location.hash.slice(1);
+  if (hash === 'submit') { appMode = 'submit'; }
+  else { appMode = 'admin'; }
+  applyMode();
+});
+
+// ==================== Toast & Modal ====================
+function toast(msg, type) {
+  const t = document.createElement('div');
+  t.className = 'toast toast-' + (type || 'success');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+function showConfirm(title, msg, cb) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMsg').textContent = msg;
+  confirmCallback = cb;
+  document.getElementById('confirmModal').classList.add('show');
+}
+function confirmAction() { closeModal(); if (confirmCallback) confirmCallback(); }
+function closeModal() { document.getElementById('confirmModal').classList.remove('show'); confirmCallback = null; }
+
+// ==================== Tabs ====================
+document.addEventListener('click', e => {
+  if (e.target.classList.contains('tab') && e.target.dataset.tab) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    e.target.classList.add('active');
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('panel-' + e.target.dataset.tab).classList.add('active');
+    if (e.target.dataset.tab === 'scoring') renderScoringSelectors();
+    if (e.target.dataset.tab === 'review') renderPending();
+  }
+});
+
+// ==================== Setup ====================
+function loadSetup() {
+  document.getElementById('contestName').value = state.contest.name || '';
+  document.getElementById('contestDate').value = state.contest.date || '';
+  document.getElementById('adminPassword').value = state.submissionBox.password || '';
+  // Scoring types
+  const jE = state.scoringTypes.judge.enabled;
+  const cE = state.scoringTypes.contestant.enabled;
+  document.getElementById('toggleJudge').className = 'toggle' + (jE ? ' on' : '');
+  document.getElementById('toggleJudgeLabel').textContent = jE ? '已开启' : '已关闭';
+  document.getElementById('toggleJudgeLabel').style.color = jE ? 'var(--success)' : 'var(--text-secondary)';
+  document.getElementById('toggleContestant').className = 'toggle' + (cE ? ' on' : '');
+  document.getElementById('toggleContestantLabel').textContent = cE ? '已开启' : '已关闭';
+  document.getElementById('toggleContestantLabel').style.color = cE ? 'var(--success)' : 'var(--text-secondary)';
+  // Submission box
+  const sE = state.submissionBox.enabled;
+  document.getElementById('toggleSubmission').className = 'toggle' + (sE ? ' on' : '');
+  document.getElementById('toggleSubmissionLabel').textContent = sE ? '已开启' : '已关闭';
+  document.getElementById('toggleSubmissionLabel').style.color = sE ? 'var(--success)' : 'var(--text-secondary)';
+  // Weights
+  document.getElementById('judgeWeightSlider').value = state.scoringTypes.judge.weight;
+  document.getElementById('contestantWeightSlider').value = state.scoringTypes.contestant.weight;
+  updateWeightSliders();
+  // Modes
+  document.getElementById('chkNumeric').checked = state.modes.numeric;
+  document.getElementById('chkStar').checked = state.modes.star;
+  document.getElementById('chkGrade').checked = state.modes.grade;
+  document.getElementById('chkCriteria').checked = state.modes.criteria;
+  renderCriteria();
+  renderJudges();
+  renderContestants();
+  updateScoringTypeBadge();
+  updateWeightCardVisibility();
+  updateCriteriaCardVisibility();
+  updateSubmitLinkPreview();
+}
+
+function saveSetup() {
+  state.contest.name = document.getElementById('contestName').value;
+  state.contest.date = document.getElementById('contestDate').value;
+  state.submissionBox.password = document.getElementById('adminPassword').value;
+  state.modes.numeric = document.getElementById('chkNumeric').checked;
+  state.modes.star = document.getElementById('chkStar').checked;
+  state.modes.grade = document.getElementById('chkGrade').checked;
+  state.modes.criteria = document.getElementById('chkCriteria').checked;
+  if (!state.modes.numeric && !state.modes.star && !state.modes.grade && !state.modes.criteria) {
+    toast('至少启用一种评分方式', 'error'); return;
+  }
+  saveState(); toast('设置已保存', 'success');
+}
+
+function toggleScoringType(type) {
+  const other = type === 'judge' ? 'contestant' : 'judge';
+  if (state.scoringTypes[type].enabled && !state.scoringTypes[other].enabled) {
+    toast('至少需要开启一种评分类型', 'error'); return;
+  }
+  state.scoringTypes[type].enabled = !state.scoringTypes[type].enabled;
+  loadSetup();
+  saveState();
+}
+
+function toggleSubmissionBox() {
+  state.submissionBox.enabled = !state.submissionBox.enabled;
+  loadSetup();
+  saveState();
+}
+
+function updateWeightSliders() {
+  const jw = parseInt(document.getElementById('judgeWeightSlider').value);
+  const cw = 100 - jw;
+  document.getElementById('contestantWeightSlider').value = cw;
+  document.getElementById('judgeWeightVal').textContent = jw + '%';
+  document.getElementById('contestantWeightVal').textContent = cw + '%';
+  document.getElementById('judgeWeightSlider').style.setProperty('--val', jw + '%');
+  document.getElementById('contestantWeightSlider').style.setProperty('--val', cw + '%');
+  document.getElementById('weightSumBadge').textContent = '权重总计: 100%';
+  state.scoringTypes.judge.weight = jw;
+  state.scoringTypes.contestant.weight = cw;
+}
+
+function updateScoringTypeBadge() {
+  const jE = state.scoringTypes.judge.enabled, cE = state.scoringTypes.contestant.enabled;
+  document.getElementById('scoringTypeBadge').textContent = jE && cE ? '双评分模式' : jE ? '仅评委' : '仅选手';
+}
+
+function updateWeightCardVisibility() {
+  document.getElementById('weightCard').style.display = state.scoringTypes.judge.enabled && state.scoringTypes.contestant.enabled ? 'block' : 'none';
+}
+
+function updateCriteriaCardVisibility() {
+  document.getElementById('criteriaCard').style.display = state.modes.criteria ? 'block' : 'none';
+}
+
+function copySubmitLink() {
+  const link = location.origin + location.pathname + '#submit';
+  navigator.clipboard.writeText(link).then(() => toast('投稿箱链接已复制', 'success')).catch(() => {
+    prompt('请手动复制以下链接：', link);
+  });
+}
+
+function updateSubmitLinkPreview() {
+  const link = location.origin + location.pathname + '#submit';
+  document.getElementById('submitLinkPreview').textContent = state.submissionBox.enabled ? link : '投稿箱未开启';
+  document.getElementById('pendingLink').textContent = link;
+}
+
+// ==================== Criteria ====================
+function addCriteria() {
+  const id = 'c' + Date.now();
+  state.criteria.push({ id, name:'新维度', weight:10 });
+  renderCriteria(); saveState();
+}
+
+function loadDefaultCriteria() {
+  state.criteria = [
+    { id:'c1', name:'谱面创意性', weight:25 },
+    { id:'c2', name:'音符布局/可读性', weight:25 },
+    { id:'c3', name:'节奏契合度', weight:20 },
+    { id:'c4', name:'难度合理性', weight:15 },
+    { id:'c5', name:'视觉效果/背景', weight:15 }
+  ];
+  renderCriteria(); saveState();
+}
+
+function removeCriteria(id) { state.criteria = state.criteria.filter(c => c.id !== id); renderCriteria(); saveState(); }
+
+function renderCriteria() {
+  const list = document.getElementById('criteriaList');
+  const total = state.criteria.reduce((s,c) => s + Number(c.weight), 0);
+  document.getElementById('weightTotal').textContent = '权重总计: ' + total + '%';
+  document.getElementById('weightTotal').className = 'badge' + (total === 100 ? ' badge-ok' : total > 100 ? ' badge-warn' : '');
+  list.innerHTML = state.criteria.map(c => `
+    <div class="criteria-item">
+      <input type="text" value="${esc(c.name)}" style="flex:1;padding:6px 10px;border:2px solid var(--border);border-radius:var(--radius-sm);font-size:14px;outline:none;" onchange="updateCriteria('${c.id}','name',this.value)" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--border)'">
+      <input type="number" class="criteria-weight" value="${c.weight}" min="0" max="100" onchange="updateCriteria('${c.id}','weight',this.value)">
+      <div style="flex:1;"><div class="weight-bar-bg"><div class="weight-bar" style="width:${total?c.weight/total*100:0}%"></div></div></div>
+      <span style="font-size:13px;font-weight:600;min-width:40px;text-align:right;">${c.weight}%</span>
+      <button class="btn btn-danger btn-sm" onclick="removeCriteria('${c.id}')">✕</button>
+    </div>
+  `).join('');
+}
+
+function updateCriteria(id, field, val) {
+  const c = state.criteria.find(c => c.id === id);
+  if (c) { c[field] = field === 'weight' ? Number(val) : val; renderCriteria(); saveState(); }
+}
+
+// ==================== Judges & Contestants ====================
+function addJudge() {
+  const name = document.getElementById('judgeName').value.trim();
+  if (!name) { toast('请输入评委姓名', 'error'); return; }
+  state.judges.push({ id:'j'+Date.now(), name });
+  document.getElementById('judgeName').value = '';
+  renderJudges(); saveState(); toast('评委「'+name+'」已添加', 'success');
+}
+
+function removeJudge(id) {
+  state.judges = state.judges.filter(j => j.id !== id);
+  renderJudges(); saveState();
+}
+
+function renderJudges() {
+  const list = document.getElementById('judgeList');
+  document.getElementById('judgeCount').textContent = state.judges.length + ' 人';
+  if (state.judges.length === 0) { list.innerHTML = '<div class="empty-state" style="padding:16px;width:100%;"><p>暂未添加评委</p></div>'; return; }
+  list.innerHTML = state.judges.map(j => `<div class="person-tag judge">👨‍⚖️ ${esc(j.name)} <span class="remove" onclick="removeJudge('${j.id}')">✕</span></div>`).join('');
+}
+
+function addContestant() {
+  const name = document.getElementById('contestantName').value.trim();
+  if (!name) { toast('请输入选手姓名', 'error'); return; }
+  state.contestants.push({ id:'p'+Date.now(), name });
+  document.getElementById('contestantName').value = '';
+  renderContestants(); saveState(); toast('选手「'+name+'」已添加', 'success');
+}
+
+function removeContestant(id) {
+  state.contestants = state.contestants.filter(c => c.id !== id);
+  renderContestants(); saveState();
+}
+
+function renderContestants() {
+  const list = document.getElementById('contestantList');
+  document.getElementById('contestantCount').textContent = state.contestants.length + ' 人';
+  if (state.contestants.length === 0) { list.innerHTML = '<div class="empty-state" style="padding:16px;width:100%;"><p>暂未添加选手</p></div>'; return; }
+  list.innerHTML = state.contestants.map(c => `<div class="person-tag contestant">🎤 ${esc(c.name)} <span class="remove" onclick="removeContestant('${c.id}')">✕</span></div>`).join('');
+}
+
+function importContestantsFromWorks() {
+  let added = 0;
+  state.works.forEach(w => {
+    if (w.author && !state.contestants.find(c => c.name === w.author)) {
+      state.contestants.push({ id:'p'+Date.now()+added, name:w.author });
+      added++;
+    }
+  });
+  renderContestants(); saveState();
+  toast(added > 0 ? `已导入 ${added} 名选手` : '没有新选手可导入', added > 0 ? 'success' : 'error');
+}
+
+// ==================== Image Handling ====================
+function handleImageUpload(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      const MAX = 400; let w = img.width, h = img.height;
+      if (w > MAX || h > MAX) { if (w > h) { h = Math.round(h * MAX / w); w = MAX; } else { w = Math.round(w * MAX / h); h = MAX; } }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      pendingImageData = canvas.toDataURL('image/jpeg', 0.8);
+      document.getElementById('imgPreview').src = pendingImageData;
+      document.getElementById('imgPreview').style.display = 'block';
+      document.getElementById('imgHint').innerHTML = '<strong>已选择封面图</strong>点击可重新选择 · ' + file.name;
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearPendingImage() {
+  pendingImageData = '';
+  document.getElementById('imgPreview').src = '';
+  document.getElementById('imgPreview').style.display = 'none';
+  document.getElementById('imgHint').innerHTML = '<strong>点击上传封面图</strong>支持 JPG / PNG / WEBP，建议 1:1 比例';
+  document.getElementById('bgImageInput').value = '';
+}
+
+function handleSubmitImageUpload(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      const MAX = 400; let w = img.width, h = img.height;
+      if (w > MAX || h > MAX) { if (w > h) { h = Math.round(h * MAX / w); w = MAX; } else { w = Math.round(w * MAX / h); h = MAX; } }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      submitImageData = canvas.toDataURL('image/jpeg', 0.8);
+      document.getElementById('submitImgPreview').src = submitImageData;
+      document.getElementById('submitImgPreview').style.display = 'block';
+      document.getElementById('submitImgHint').innerHTML = '<strong>已选择封面图</strong>点击可重新选择 · ' + file.name;
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ==================== Maidata Parser ====================
+function parseMaidataRaw(raw) {
+  const lines = raw.split('\n');
+  const data = {};
+  lines.forEach(line => {
+    const match = line.match(/^&(\w+)=?(.*)/);
+    if (match) data[match[1]] = match[2].trim();
+  });
+  return data;
+}
+
+function getDiffBadge(level) {
+  const n = parseInt(level);
+  if (isNaN(n)) return `<span class="diff-badge" style="background:var(--bg);color:var(--text-secondary);">${esc(level||'?')}</span>`;
+  const cls = n <= 3 ? 'diff-3' : n <= 7 ? 'diff-7' : n <= 9 ? 'diff-9' : n <= 13 ? 'diff-13' : 'diff-15';
+  return `<span class="diff-badge ${cls}">${esc(level)}</span>`;
+}
+
+function parseMaidata() {
+  const raw = document.getElementById('maidataPaste').value.trim();
+  if (!raw) { toast('请粘贴 maidata.txt 内容', 'error'); return; }
+  const data = parseMaidataRaw(raw);
+  const title = data.title || '未知曲名';
+  const artist = data.artist || '';
+  const level = data.lv_5 || data.lv_4 || data.lv_3 || data.lv_2 || data.lv_1 || '';
+  const bpm = data.bpm || '';
+  const des = data.des || '';
+  const first = data.first || '';
+  const id = 'w' + Date.now();
+  state.works.push({ id, name:title, author:artist, level, bpm, des, first, files:{ maidata:true, bg:!!pendingImageData, track:false, pv:false }, maidataRaw:raw, coverImage:pendingImageData||'' });
+  document.getElementById('maidataPaste').value = '';
+  clearPendingImage();
+  renderWorks(); saveState();
+  toast('谱面「'+title+'」已添加', 'success');
+}
+
+function addWorkManual() {
+  const name = document.getElementById('workName').value.trim();
+  const author = document.getElementById('workAuthor').value.trim();
+  const level = document.getElementById('workLevel').value.trim();
+  const bpm = document.getElementById('workBPM').value.trim();
+  const des = document.getElementById('workDes').value.trim();
+  if (!name) { toast('请输入曲名', 'error'); return; }
+  const files = { maidata:document.getElementById('chkMaidata').checked, bg:document.getElementById('chkBg').checked, track:document.getElementById('chkTrack').checked, pv:document.getElementById('chkPv').checked };
+  const id = 'w' + Date.now();
+  state.works.push({ id, name, author, level, bpm, des, first:'', files, maidataRaw:'', coverImage:pendingImageData||'' });
+  if (pendingImageData) files.bg = true;
+  ['workName','workAuthor','workLevel','workBPM','workDes'].forEach(f => document.getElementById(f).value = '');
+  ['chkMaidata','chkBg','chkTrack','chkPv'].forEach(f => document.getElementById(f).checked = false);
+  clearPendingImage();
+  renderWorks(); saveState();
+  toast('谱面「'+name+'」已添加', 'success');
+}
+
+function removeWork(id) {
+  const w = state.works.find(w => w.id === id);
+  showConfirm('删除谱面', '确认删除「'+w.name+'」？此操作不可恢复。', () => {
+    state.works = state.works.filter(w => w.id !== id);
+    delete state.judgeScores[id]; delete state.contestantScores[id];
+    renderWorks(); saveState();
+    toast('已删除', 'success');
+  });
+}
+
+function toggleFile(workId, key) {
+  const w = state.works.find(w => w.id === workId);
+  if (w && w.files) { w.files[key] = !w.files[key]; saveState(); }
+}
+
+function renderFileChecks(workId, editable) {
+  const w = state.works.find(w => w.id === workId);
+  const files = w ? w.files : {};
+  const names = { maidata:'📄', bg:'🖼️', track:'🎵', pv:'🎬' };
+  return Object.entries(names).map(([key,icon]) => {
+    const ok = files[key];
+    return `<span class="file-check ${ok?'ok':'missing'}" ${editable?`onclick="toggleFile('${workId}','${key}');renderWorks()" style="cursor:pointer"`:''} title="${key}">${icon} ${ok?'✓':'✕'}</span>`;
+  }).join('');
+}
+
+// ==================== Works Grid ====================
+function toggleSortDir() {
+  currentSortDir = currentSortDir === 'desc' ? 'asc' : 'desc';
+  document.getElementById('sortDirBtn').className = 'sort-dir-btn ' + currentSortDir;
+  renderWorks();
+}
+
+function getSortedWorks() {
+  const sortBy = document.getElementById('worksSortBy').value;
+  const dir = currentSortDir === 'asc' ? 1 : -1;
+  const sorted = [...state.works];
+  sorted.sort((a, b) => {
+    let va, vb;
+    switch(sortBy) {
+      case 'name': return dir * (a.name||'').localeCompare(b.name||'','zh');
+      case 'author': return dir * (a.author||'').localeCompare(b.author||'','zh');
+      case 'level':
+        va = parseInt(a.level)||0; vb = parseInt(b.level)||0;
+        if (va===vb) { va = (a.level||'').includes('+')?0.5:0; vb = (b.level||'').includes('+')?0.5:0; }
+        return dir * (va-vb);
+      case 'bpm': return dir * ((Number(a.bpm)||0) - (Number(b.bpm)||0));
+      case 'files': return dir * (Object.values(a.files||{}).filter(Boolean).length - Object.values(b.files||{}).filter(Boolean).length);
+      default: return 0;
+    }
+  });
+  if (sortBy === 'added' && dir === -1) sorted.reverse();
+  return sorted;
+}
+
+function renderWorks() {
+  const grid = document.getElementById('worksGrid');
+  const empty = document.getElementById('worksEmpty');
+  document.getElementById('workCount').textContent = state.works.length + ' 件';
+  if (state.works.length === 0) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  const sorted = getSortedWorks();
+  grid.innerHTML = sorted.map(w => {
+    const fileCount = Object.values(w.files||{}).filter(Boolean).length;
+    const coverHtml = w.coverImage
+      ? `<img class="work-card-cover" src="${w.coverImage}" alt="${esc(w.name)}" onclick="openLightboxById('${w.id}')">`
+      : `<div class="work-card-cover-placeholder">🎵</div>`;
+    return `<div class="work-card">
+      ${coverHtml}
+      <div class="work-card-body">
+        <div class="work-card-title" title="${esc(w.name)}" onclick="openWorkPage('${w.id}')">${esc(w.name)}</div>
+        <div class="work-card-author">👤 ${esc(w.author)||'未知谱师'}</div>
+        <div class="work-card-meta">
+          ${w.level ? getDiffBadge(w.level) : '<span style="font-size:12px;color:var(--text-secondary);">难度未知</span>'}
+          ${w.bpm ? `<span style="font-size:12px;color:var(--text-secondary);">♩ ${esc(w.bpm)}</span>` : ''}
+        </div>
+        <div class="work-card-files">${renderFileChecks(w.id, false)} <span style="font-size:11px;color:var(--text-secondary);margin-left:2px;">${fileCount}/4</span></div>
+        <div class="work-card-actions">
+          <button class="btn btn-outline btn-sm" onclick="showWorkDetail('${w.id}')" style="flex:1;">📋 详情</button>
+          <button class="btn btn-danger btn-sm" onclick="removeWork('${w.id}')" style="flex:1;">🗑 删除</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ==================== Pending Submissions ====================
+function renderPending() {
+  const list = document.getElementById('pendingList');
+  const empty = document.getElementById('pendingEmpty');
+  document.getElementById('pendingCount').textContent = state.pendingSubmissions.length + ' 件';
+  if (state.pendingSubmissions.length === 0) { list.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  list.innerHTML = state.pendingSubmissions.map((s, i) => {
+    const coverHtml = s.coverImage ? `<img class="pending-cover" src="${s.coverImage}" alt="">` : '';
+    return `<div class="pending-card">
+      <div class="pending-header">
+        ${coverHtml}
+        <div class="pending-info">
+          <div class="pending-title">${esc(s.name)}</div>
+          <div class="pending-author">👤 ${esc(s.author)} ${s.contact ? '· 📞 '+esc(s.contact) : ''}</div>
+          <div class="pending-meta">
+            ${s.level ? getDiffBadge(s.level) : ''}
+            ${s.bpm ? `<span>♩ ${esc(s.bpm)}</span>` : ''}
+            <span>🕐 ${new Date(s.submittedAt).toLocaleString('zh-CN')}</span>
+          </div>
+        </div>
+      </div>
+      ${s.note ? `<div style="font-size:13px;color:var(--text-secondary);margin-bottom:8px;">💬 ${esc(s.note)}</div>` : ''}
+      <div class="pending-actions">
+        <button class="btn btn-success btn-sm" onclick="approveSubmission(${i})">✅ 通过</button>
+        <button class="btn btn-danger btn-sm" onclick="rejectSubmission(${i})">❌ 拒绝</button>
+        <button class="btn btn-outline btn-sm" onclick="previewSubmission(${i})">👁 预览 maidata</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updatePendingBadge() {
+  const badge = document.getElementById('pendingBadge');
+  const count = state.pendingSubmissions.length;
+  badge.textContent = count;
+  badge.style.display = count > 0 ? 'inline' : 'none';
+}
+
+function approveSubmission(index) {
+  const s = state.pendingSubmissions[index];
+  if (!s) return;
+  const id = 'w' + Date.now();
+  state.works.push({
+    id, name:s.name, author:s.author, level:s.level, bpm:s.bpm, des:s.des||'', first:s.first||'',
+    files:{ maidata:true, bg:!!s.coverImage, track:false, pv:false },
+    maidataRaw:s.maidataRaw||'', coverImage:s.coverImage||''
+  });
+  state.pendingSubmissions.splice(index, 1);
+  renderPending(); renderWorks(); updatePendingBadge(); saveState();
+  toast('「'+s.name+'」已通过审核，加入参赛列表', 'success');
+}
+
+function rejectSubmission(index) {
+  const s = state.pendingSubmissions[index];
+  showConfirm('拒绝投稿', '确认拒绝「'+s.name+'」的投稿？', () => {
+    state.pendingSubmissions.splice(index, 1);
+    renderPending(); updatePendingBadge(); saveState();
+    toast('已拒绝', 'success');
+  });
+}
+
+function previewSubmission(index) {
+  const s = state.pendingSubmissions[index];
+  if (!s || !s.maidataRaw) { toast('无 maidata.txt 内容', 'error'); return; }
+  document.getElementById('detailTitle').textContent = s.name + ' - maidata.txt 预览';
+  document.getElementById('detailContent').innerHTML = `<textarea class="maidata-paste" style="min-height:300px;" readonly>${esc(s.maidataRaw)}</textarea>`;
+  document.getElementById('detailModal').classList.add('show');
+}
+
+// ==================== Submission (Public) ====================
+function submitWork() {
+  const author = document.getElementById('submitAuthor').value.trim();
+  const maidata = document.getElementById('submitMaidata').value.trim();
+  if (!author) { toast('请输入你的昵称', 'error'); return; }
+  if (!maidata) { toast('请粘贴 maidata.txt 内容', 'error'); return; }
+  const data = parseMaidataRaw(maidata);
+  const sub = {
+    name: data.title || '未知曲名',
+    author,
+    contact: document.getElementById('submitContact').value.trim(),
+    note: document.getElementById('submitNote').value.trim(),
+    level: data.lv_5 || data.lv_4 || '',
+    bpm: data.bpm || '',
+    des: data.des || '',
+    first: data.first || '',
+    maidataRaw: maidata,
+    coverImage: submitImageData || '',
+    submittedAt: new Date().toISOString()
+  };
+  state.pendingSubmissions.push(sub);
+  saveState();
+  document.getElementById('submitForm').style.display = 'none';
+  document.getElementById('submitSuccess').style.display = 'block';
+}
+
+function resetSubmitForm() {
+  document.getElementById('submitForm').style.display = 'block';
+  document.getElementById('submitSuccess').style.display = 'none';
+  document.getElementById('submitAuthor').value = '';
+  document.getElementById('submitContact').value = '';
+  document.getElementById('submitNote').value = '';
+  document.getElementById('submitMaidata').value = '';
+  document.getElementById('submitParsedInfo').textContent = '';
+  submitImageData = '';
+  document.getElementById('submitImgPreview').src = '';
+  document.getElementById('submitImgPreview').style.display = 'none';
+  document.getElementById('submitImgHint').innerHTML = '<strong>点击上传封面图</strong>支持 JPG / PNG / WEBP';
+  document.getElementById('submitBgInput').value = '';
+}
+
+// Auto-parse maidata on paste for preview
+document.getElementById('submitMaidata')?.addEventListener('input', function() {
+  const raw = this.value.trim();
+  if (!raw) { document.getElementById('submitParsedInfo').textContent = ''; return; }
+  const data = parseMaidataRaw(raw);
+  const parts = [];
+  if (data.title) parts.push('曲名: ' + data.title);
+  if (data.artist) parts.push('谱师: ' + data.artist);
+  if (data.lv_5) parts.push('难度: ' + data.lv_5);
+  if (data.bpm) parts.push('BPM: ' + data.bpm);
+  document.getElementById('submitParsedInfo').textContent = parts.length > 0 ? '✓ 已解析: ' + parts.join(' · ') : '未识别到谱面信息';
+});
+
+// ==================== Scoring ====================
+function switchScoringTab(tab) {
+  currentScoringTab = tab;
+  const jE = state.scoringTypes.judge.enabled, cE = state.scoringTypes.contestant.enabled;
+  document.getElementById('subTabJudge').className = 'sub-tab' + (jE ? (tab==='judge' ? ' active-judge' : '') : ' disabled');
+  document.getElementById('subTabContestant').className = 'sub-tab' + (cE ? (tab==='contestant' ? ' active-contestant' : '') : ' disabled');
+  document.getElementById('scoringJudgePanel').style.display = tab==='judge' ? 'block' : 'none';
+  document.getElementById('scoringContestantPanel').style.display = tab==='contestant' ? 'block' : 'none';
+}
+
+function renderScoringSelectors() {
+  const jSel = document.getElementById('scoringJudge');
+  const cSel = document.getElementById('scoringContestant');
+  jSel.innerHTML = '<option value="">-- 请选择评委 --</option>' + state.judges.map(j => `<option value="${j.id}">${esc(j.name)}</option>`).join('');
+  cSel.innerHTML = '<option value="">-- 请选择选手 --</option>' + state.contestants.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  switchScoringTab(currentScoringTab);
+}
+
+function renderScoringTable(type) {
+  const personId = type === 'judge' ? document.getElementById('scoringJudge').value : document.getElementById('scoringContestant').value;
+  const containerId = type === 'judge' ? 'judgeScoringTable' : 'contestantScoringTable';
+  const container = document.getElementById(containerId);
+  if (!personId) { container.innerHTML = '<div class="empty-state" style="padding:24px;"><p>请先选择' + (type==='judge'?'评委':'选手') + '</p></div>'; return; }
+  const scores = type === 'judge' ? state.judgeScores : state.contestantScores;
+  container.innerHTML = state.works.map(w => {
+    const sc = scores[w.id] && scores[w.id][personId] ? scores[w.id][personId] : {};
+    const isSelf = type === 'contestant' && state.contestants.find(c => c.id === personId && c.name === w.author);
+    return `<div style="padding:16px;border-bottom:1px solid var(--border);${isSelf?'opacity:0.5;':''}">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        ${w.coverImage ? `<img src="${w.coverImage}" style="width:48px;height:48px;border-radius:8px;object-fit:cover;">` : ''}
+        <div><div style="font-weight:700;">${esc(w.name)}</div><div style="font-size:12px;color:var(--text-secondary);">${esc(w.author)} ${w.level?getDiffBadge(w.level):''}</div></div>
+      </div>
+      ${isSelf ? '<div class="self-score-note">⛔ 不能给自己的作品打分</div>' : renderScoreInputs(w.id, personId, type, sc)}
+    </div>`;
+  }).join('');
+}
+
+function renderScoreInputs(workId, personId, type, sc) {
+  let html = '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;">';
+  if (state.modes.numeric) {
+    html += `<div style="text-align:center;"><div style="font-size:11px;font-weight:600;color:var(--text-secondary);margin-bottom:4px;">数值</div><input type="number" class="score-input" min="0" max="100" value="${sc.numeric||''}" onchange="updateScore('${workId}','${personId}','${type}','numeric',this.value)"></div>`;
+  }
+  if (state.modes.star) {
+    html += `<div><div style="font-size:11px;font-weight:600;color:var(--text-secondary);margin-bottom:4px;">星级</div><div class="star-rating">${[5,4,3,2,1].map(n => `<input type="radio" id="star_${workId}_${personId}_${n}" name="star_${workId}_${personId}" ${sc.star===n?'checked':''} onchange="updateScore('${workId}','${personId}','${type}','star',${n})"><label for="star_${workId}_${personId}_${n}">★</label>`).join('')}</div></div>`;
+  }
+  if (state.modes.grade) {
+    html += `<div><div style="font-size:11px;font-weight:600;color:var(--text-secondary);margin-bottom:4px;">等级</div><div class="grade-select">${['S','A','B','C','D'].map(g => `<span class="grade-option ${sc.grade===g?'selected':''}" onclick="updateScore('${workId}','${personId}','${type}','grade','${g}');renderScoringTable('${type}')">${g}</span>`).join('')}</div></div>`;
+  }
+  if (state.modes.criteria && state.criteria.length > 0) {
+    html += `<div style="flex:1;min-width:200px;"><div style="font-size:11px;font-weight:600;color:var(--text-secondary);margin-bottom:4px;">维度评分</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${state.criteria.map(c => `<div style="text-align:center;"><div style="font-size:10px;color:var(--text-secondary);margin-bottom:2px;">${esc(c.name)}</div><input type="number" class="score-input" style="width:52px;" min="0" max="100" value="${sc.criteria&&sc.criteria[c.id]||''}" onchange="updateCriteriaScore('${workId}','${personId}','${type}','${c.id}',this.value)"></div>`).join('')}</div></div>`;
+  }
+  html += '</div>';
+  return html;
+}
+
+function updateScore(workId, personId, type, field, value) {
+  const scores = type === 'judge' ? state.judgeScores : state.contestantScores;
+  if (!scores[workId]) scores[workId] = {};
+  if (!scores[workId][personId]) scores[workId][personId] = {};
+  scores[workId][personId][field] = field === 'numeric' || field === 'star' ? Number(value) : value;
+  saveState();
+}
+
+function updateCriteriaScore(workId, personId, type, cId, value) {
+  const scores = type === 'judge' ? state.judgeScores : state.contestantScores;
+  if (!scores[workId]) scores[workId] = {};
+  if (!scores[workId][personId]) scores[workId][personId] = {};
+  if (!scores[workId][personId].criteria) scores[workId][personId].criteria = {};
+  scores[workId][personId].criteria[cId] = Number(value);
+  saveState();
+}
+
+// ==================== Score Calculation ====================
+function calcSingleScore(sc) {
+  if (!sc) return null;
+  const parts = [];
+  if (state.modes.numeric && sc.numeric !== undefined) parts.push(sc.numeric);
+  if (state.modes.star && sc.star) parts.push(sc.star * 20);
+  if (state.modes.grade && sc.grade) {
+    const gm = {S:95,A:85,B:70,C:55,D:40};
+    parts.push(gm[sc.grade] || 0);
+  }
+  if (state.modes.criteria && sc.criteria && state.criteria.length > 0) {
+    const totalW = state.criteria.reduce((s,c) => s + c.weight, 0);
+    if (totalW > 0) {
+      const weighted = state.criteria.reduce((s,c) => s + (sc.criteria[c.id] || 0) * c.weight, 0);
+      parts.push(weighted / totalW);
+    }
+  }
+  return parts.length > 0 ? parts.reduce((a,b) => a+b, 0) / parts.length : null;
+}
+
+function calcGroupScore(workId, type, method) {
+  const scores = type === 'judge' ? state.judgeScores : state.contestantScores;
+  const persons = type === 'judge' ? state.judges : state.contestants;
+  const work = state.works.find(w => w.id === workId);
+  const vals = [];
+  persons.forEach(p => {
+    if (type === 'contestant' && work && p.name === work.author) return;
+    const sc = scores[workId] && scores[workId][p.id];
+    const s = calcSingleScore(sc);
+    if (s !== null) vals.push(s);
+  });
+  if (vals.length === 0) return null;
+  if (method === 'sum') return vals.reduce((a,b) => a+b, 0);
+  if (method === 'trimmed' && vals.length >= 3) {
+    vals.sort((a,b) => a-b);
+    return vals.slice(1,-1).reduce((a,b) => a+b, 0) / (vals.length - 2);
+  }
+  return vals.reduce((a,b) => a+b, 0) / vals.length;
+}
+
+// ==================== Results ====================
+function calcResults() {
+  const method = document.getElementById('rankMethod').value;
+  const jE = state.scoringTypes.judge.enabled, cE = state.scoringTypes.contestant.enabled;
+  const body = document.getElementById('resultBody');
+  const empty = document.getElementById('resultEmpty');
+
+  const results = state.works.map(w => {
+    let judgeAvg = jE ? calcGroupScore(w.id, 'judge', 'average') : null;
+    let contAvg = cE ? calcGroupScore(w.id, 'contestant', 'average') : null;
+    let finalScore = null;
+
+    switch(method) {
+      case 'weighted':
+        if (jE && cE && judgeAvg !== null && contAvg !== null) {
+          const jw = state.scoringTypes.judge.weight, cw = state.scoringTypes.contestant.weight;
+          finalScore = (judgeAvg * jw + contAvg * cw) / (jw + cw);
+        } else finalScore = judgeAvg !== null ? judgeAvg : contAvg;
+        break;
+      case 'judgeOnly': finalScore = judgeAvg; break;
+      case 'contestantOnly': finalScore = contAvg; break;
+      case 'judgeAvg': finalScore = judgeAvg; break;
+      case 'judgeSum': finalScore = jE ? calcGroupScore(w.id, 'judge', 'sum') : null; break;
+      case 'judgeTrimmed': finalScore = jE ? calcGroupScore(w.id, 'judge', 'trimmed') : null; break;
+    }
+
+    return { ...w, judgeAvg, contAvg, finalScore: finalScore || 0 };
+  }).filter(w => w.finalScore > 0).sort((a,b) => b.finalScore - a.finalScore);
+
+  if (results.length === 0) { body.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  body.innerHTML = results.map((w, i) => {
+    const rank = i + 1;
+    const rankClass = rank <= 3 ? 'rank-' + rank : 'rank-other';
+    const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
+    const isSum = method === 'judgeSum';
+    const scoreStr = isSum ? w.finalScore.toFixed(0) : w.finalScore.toFixed(1);
+    const coverHtml = w.coverImage
+      ? `<img class="result-cover" src="${w.coverImage}" alt="${esc(w.name)}" onclick="openLightboxById('${w.id}')" style="cursor:zoom-in;" title="${esc(w.name)}">`
+      : `<div style="width:48px;height:48px;border-radius:6px;border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text-secondary);font-size:16px;">🎵</div>`;
+    return `<tr>
+      <td><span class="rank ${rankClass}">${rank}</span> ${medal}</td>
+      <td>${coverHtml}</td>
+      <td style="font-weight:700;">${esc(w.name)}</td>
+      <td>${esc(w.author)}</td>
+      <td>${w.level ? getDiffBadge(w.level) : '--'}</td>
+      <td>${jE ? `<span class="score-part judge-part">👨‍⚖️ ${w.judgeAvg !== null ? w.judgeAvg.toFixed(1) : '--'}</span>` : '<span style="color:var(--text-secondary);font-size:12px;">未开启</span>'}</td>
+      <td>${cE ? `<span class="score-part contestant-part">🎤 ${w.contAvg !== null ? w.contAvg.toFixed(1) : '--'}</span>` : '<span style="color:var(--text-secondary);font-size:12px;">未开启</span>'}</td>
+      <td><div class="score-big">${scoreStr}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+function exportCSV() {
+  const method = document.getElementById('rankMethod').value;
+  const jE = state.scoringTypes.judge.enabled, cE = state.scoringTypes.contestant.enabled;
+  let csv = '\uFEFF排名,曲名,谱师,难度,BPM,评委均分,选手均分,最终得分\n';
+  const results = state.works.map(w => {
+    let judgeAvg = jE ? calcGroupScore(w.id, 'judge', 'average') : null;
+    let contAvg = cE ? calcGroupScore(w.id, 'contestant', 'average') : null;
+    let finalScore = null;
+    switch(method) {
+      case 'weighted':
+        if (jE && cE && judgeAvg !== null && contAvg !== null) { const jw = state.scoringTypes.judge.weight, cw = state.scoringTypes.contestant.weight; finalScore = (judgeAvg*jw+contAvg*cw)/(jw+cw); }
+        else finalScore = judgeAvg !== null ? judgeAvg : contAvg; break;
+      case 'judgeOnly': finalScore = judgeAvg; break;
+      case 'contestantOnly': finalScore = contAvg; break;
+      case 'judgeAvg': finalScore = judgeAvg; break;
+      case 'judgeSum': finalScore = jE ? calcGroupScore(w.id,'judge','sum') : null; break;
+      case 'judgeTrimmed': finalScore = jE ? calcGroupScore(w.id,'judge','trimmed') : null; break;
+    }
+    return { ...w, judgeAvg, contAvg, finalScore: finalScore || 0 };
+  }).sort((a,b) => b.finalScore - a.finalScore);
+  results.forEach((w,i) => {
+    csv += [i+1, w.name, w.author, w.level||'', w.bpm||'', w.judgeAvg!==null?w.judgeAvg.toFixed(1):'', w.contAvg!==null?w.contAvg.toFixed(1):'', w.finalScore.toFixed(1)].join(',') + '\n';
+  });
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (state.contest.name||'比赛') + '_排名结果.csv';
+  a.click();
+}
+
+// ==================== Detail Modal ====================
+function showWorkDetail(id) {
+  const w = state.works.find(w => w.id === id);
+  document.getElementById('detailTitle').textContent = w.name;
+  const fileCount = Object.values(w.files||{}).filter(Boolean).length;
+  const coverHtml = w.coverImage
+    ? `<div style="text-align:center;margin-bottom:16px;"><img src="${w.coverImage}" style="max-width:100%;max-height:300px;border-radius:12px;cursor:zoom-in;box-shadow:var(--shadow);" onclick="openLightboxById('${w.id}')" alt="${esc(w.name)}"></div>`
+    : '';
+  document.getElementById('detailContent').innerHTML = `
+    ${coverHtml}
+    <div class="chart-info">
+      <div class="chart-info-item"><div class="label">曲名</div><div class="value">${esc(w.name)}</div></div>
+      <div class="chart-info-item"><div class="label">谱师</div><div class="value">${esc(w.author)||'--'}</div></div>
+      <div class="chart-info-item"><div class="label">难度</div><div class="value">${w.level?getDiffBadge(w.level):'--'}</div></div>
+      <div class="chart-info-item"><div class="label">BPM</div><div class="value">${w.bpm||'--'}</div></div>
+      <div class="chart-info-item"><div class="label">偏移</div><div class="value">${w.first||'--'}</div></div>
+      <div class="chart-info-item"><div class="label">描述</div><div class="value">${esc(w.des)||'--'}</div></div>
+    </div>
+    <div style="margin-top:12px;font-size:13px;font-weight:600;color:var(--text-secondary);">文件完整性 (${fileCount}/4)</div>
+    <div style="display:flex;gap:4px;margin-top:4px;">${renderFileChecks(w.id, true)}</div>
+  `;
+  document.getElementById('detailModal').classList.add('show');
+}
+function closeDetailModal() { document.getElementById('detailModal').classList.remove('show'); }
+
+// ==================== Lightbox ====================
+function openLightbox(src) { document.getElementById('lightboxImg').src = src; document.getElementById('lightbox').classList.add('show'); }
+function openLightboxById(workId) { const w = state.works.find(w => w.id === workId); if (w && w.coverImage) openLightbox(w.coverImage); }
+
+// ==================== Single Work Page ====================
+function openWorkPage(workId) {
+  const w = state.works.find(w => w.id === workId); if (!w) return;
+  document.getElementById('workPageTitle').textContent = w.name;
+  const body = document.getElementById('workPageBody');
+  const jE = state.scoringTypes.judge.enabled, cE = state.scoringTypes.contestant.enabled;
+  const judgeAvg = jE ? calcGroupScore(workId,'judge','average') : null;
+  const contAvg = cE ? calcGroupScore(workId,'contestant','average') : null;
+  let finalScore = null;
+  if (jE && cE && judgeAvg !== null && contAvg !== null) {
+    const jw = state.scoringTypes.judge.weight, cw = state.scoringTypes.contestant.weight, total = jw+cw;
+    finalScore = total > 0 ? (judgeAvg*jw+contAvg*cw)/total : null;
+  } else if (judgeAvg !== null) finalScore = judgeAvg;
+  else if (contAvg !== null) finalScore = contAvg;
+
+  const heroHtml = w.coverImage
+    ? `<div class="work-page-hero"><img src="${w.coverImage}" alt="${esc(w.name)}" onclick="openLightboxById('${w.id}')" style="cursor:zoom-in;"><div class="work-page-hero-overlay"><h2>${esc(w.name)}</h2><div class="subtitle">👤 ${esc(w.author)||'未知谱师'} ${w.level?getDiffBadge(w.level):''} ${w.bpm?`<span>♩ ${esc(w.bpm)}</span>`:''}</div></div></div>`
+    : `<div class="work-page-hero"><div class="wp-no-cover">🎵</div><div class="work-page-hero-overlay"><h2>${esc(w.name)}</h2><div class="subtitle">👤 ${esc(w.author)||'未知谱面'} ${w.level?getDiffBadge(w.level):''} ${w.bpm?`<span>♩ ${esc(w.bpm)}</span>`:''}</div></div></div>`;
+
+  let scoreSummaryHtml = '';
+  if (jE || cE) {
+    scoreSummaryHtml = '<div class="wp-score-summary">';
+    if (jE && judgeAvg !== null) scoreSummaryHtml += `<div class="wp-score-summary-item"><div class="label">👨‍⚖️ 评委均分</div><div class="val judge-val">${judgeAvg.toFixed(1)}</div></div>`;
+    if (cE && contAvg !== null) scoreSummaryHtml += `<div class="wp-score-summary-item"><div class="label">🎤 选手均分</div><div class="val cont-val">${contAvg.toFixed(1)}</div></div>`;
+    if (finalScore !== null) scoreSummaryHtml += `<div class="wp-score-summary-item"><div class="label">🏆 最终得分</div><div class="val final-val">${finalScore.toFixed(1)}</div></div>`;
+    scoreSummaryHtml += '</div>';
+  }
+
+  const metaHtml = `<div class="wp-section"><div class="wp-section-title">📋 基本信息</div><div class="wp-meta-grid">
+    <div class="wp-meta-item"><div class="label">曲名</div><div class="value">${esc(w.name)}</div></div>
+    <div class="wp-meta-item"><div class="label">谱师</div><div class="value">${esc(w.author)||'--'}</div></div>
+    <div class="wp-meta-item"><div class="label">难度</div><div class="value">${w.level?getDiffBadge(w.level):'--'}</div></div>
+    <div class="wp-meta-item"><div class="label">BPM</div><div class="value">${w.bpm||'--'}</div></div>
+    <div class="wp-meta-item"><div class="label">偏移</div><div class="value">${w.first||'--'}</div></div>
+    <div class="wp-meta-item"><div class="label">描述</div><div class="value">${esc(w.des)||'--'}</div></div>
+  </div></div>`;
+
+  const fileIcons = {maidata:'📄',bg:'🖼️',track:'🎵',pv:'🎬'}, fileNames = {maidata:'maidata.txt',bg:'bg.jpg',track:'track.mp3',pv:'pv.mp4'};
+  const fileCount = Object.values(w.files||{}).filter(Boolean).length;
+  const filesHtml = `<div class="wp-section"><div class="wp-section-title">📁 文件完整性 (${fileCount}/4)</div><div class="wp-file-grid">
+    ${['maidata','bg','track','pv'].map(key => {
+      const ok = w.files && w.files[key];
+      return `<div class="wp-file-item" onclick="toggleFile('${w.id}','${key}');openWorkPage('${w.id}')" title="点击切换状态"><div class="icon">${fileIcons[key]}</div><div class="fname">${fileNames[key]}</div><div class="status ${ok?'ok':'missing'}">${ok?'✓ 已有':'✕ 缺失'}</div></div>`;
+    }).join('')}
+  </div></div>`;
+
+  function buildScoreCards(type) {
+    const persons = type === 'judge' ? state.judges : state.contestants;
+    const scores = type === 'judge' ? state.judgeScores : state.contestantScores;
+    const typeLabel = type === 'judge' ? '👨‍⚖️' : '🎤';
+    const typeClass = type === 'judge' ? 'judge-type' : 'contestant-type';
+    const typeName = type === 'judge' ? '评委' : '选手';
+    return persons.map(p => {
+      const isSelf = type === 'contestant' && p.name === w.author;
+      const sc = isSelf ? null : (scores[workId] && scores[workId][p.id]);
+      const score = isSelf ? null : calcSingleScore(sc);
+      let detailHtml = '';
+      if (sc) {
+        const details = [];
+        if (state.modes.numeric && sc.numeric !== undefined) details.push({label:'数值',value:sc.numeric});
+        if (state.modes.star && sc.star) details.push({label:'星级',value:'★'.repeat(sc.star)+'☆'.repeat(5-sc.star)});
+        if (state.modes.grade && sc.grade) details.push({label:'等级',value:sc.grade});
+        if (state.modes.criteria && sc.criteria) state.criteria.forEach(c => { if (sc.criteria[c.id] !== undefined) details.push({label:c.name,value:sc.criteria[c.id]+' 分'}); });
+        if (details.length > 0) detailHtml = `<div class="wp-score-detail">${details.map(d => `<div class="item"><div class="dl">${esc(d.label)}</div><div class="dv">${esc(String(d.value))}</div></div>`).join('')}</div>`;
+      }
+      return `<div class="wp-score-card" ${isSelf?'style="opacity:0.5;"':''}><div class="scorer-info"><span class="scorer-name">${typeLabel} ${esc(p.name)}</span><span class="scorer-type ${typeClass}">${typeName}</span>${isSelf?'<span style="font-size:12px;color:var(--danger);font-weight:600;">⛔ 本人</span>':''}</div>${isSelf?'<div style="font-size:14px;color:var(--text-secondary);">不能给自己的作品打分</div>':`<div class="score-value">${score!==null?score.toFixed(1):'--'}</div>${detailHtml}`}</div>`;
+    }).join('');
+  }
+
+  let judgeScoresHtml = jE ? `<div class="wp-section"><div class="wp-section-title">👨‍⚖️ 评委评分明细</div>${state.judges.length>0?buildScoreCards('judge'):'<div style="color:var(--text-secondary);font-size:14px;">暂未添加评委</div>'}</div>` : '';
+  let contScoresHtml = cE ? `<div class="wp-section"><div class="wp-section-title">🎤 选手互评明细</div>${state.contestants.length>0?buildScoreCards('contestant'):'<div style="color:var(--text-secondary);font-size:14px;">暂未添加选手</div>'}</div>` : '';
+  let maidataHtml = w.maidataRaw ? `<div class="wp-section"><div class="wp-section-title">📝 maidata.txt 原始内容</div><textarea class="maidata-paste" style="min-height:200px;" readonly>${esc(w.maidataRaw)}</textarea></div>` : '';
+
+  body.innerHTML = heroHtml + scoreSummaryHtml + metaHtml + filesHtml + judgeScoresHtml + contScoresHtml + maidataHtml;
+  document.getElementById('workPage').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeWorkPage() {
+  document.getElementById('workPage').classList.remove('show');
+  document.body.style.overflow = '';
+  renderWorks();
+}
+
+// ==================== Keyboard Shortcuts ====================
+document.getElementById('judgeName').addEventListener('keydown', e => { if (e.key === 'Enter') addJudge(); });
+document.getElementById('contestantName').addEventListener('keydown', e => { if (e.key === 'Enter') addContestant(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('lightbox').classList.contains('show')) { document.getElementById('lightbox').classList.remove('show'); return; }
+    if (document.getElementById('workPage').classList.contains('show')) { closeWorkPage(); return; }
+    if (document.getElementById('detailModal').classList.contains('show')) { closeDetailModal(); return; }
+    if (document.getElementById('confirmModal').classList.contains('show')) { closeModal(); return; }
+  }
+});
+
+// ==================== Init ====================
+initApp();
+</script>
+</body>
+</html>
